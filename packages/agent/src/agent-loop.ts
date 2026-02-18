@@ -271,7 +271,7 @@ async function streamAssistantResponse(
 			case "done":
 			case "error": {
 				const finalMessage = await response.result();
-				// Stamp the thinking level that was active for this request
+				// Stamp the requested thinking level for this request (may differ from provider-effective level)
 				finalMessage.thinkingLevel = config.reasoning ?? "off";
 				if (addedPartial) {
 					context.messages[context.messages.length - 1] = finalMessage;

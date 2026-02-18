@@ -438,7 +438,8 @@ describe("thinkingLevel stamping on AssistantMessage", () => {
 		};
 
 		const stream = agentLoop([createUserMessage("hello")], context, config, undefined, streamFn);
-		for await (const _ of stream) {}
+		for await (const _ of stream) {
+		}
 		const messages = await stream.result();
 
 		const assistant = messages.find((m) => m.role === "assistant") as AssistantMessage;
@@ -468,7 +469,8 @@ describe("thinkingLevel stamping on AssistantMessage", () => {
 		};
 
 		const stream = agentLoop([createUserMessage("hello")], context, config, undefined, streamFn);
-		for await (const _ of stream) {}
+		for await (const _ of stream) {
+		}
 		const messages = await stream.result();
 
 		const assistant = messages.find((m) => m.role === "assistant") as AssistantMessage;
@@ -522,7 +524,8 @@ describe("thinkingLevel stamping on AssistantMessage", () => {
 		};
 
 		const stream = agentLoop([createUserMessage("test")], context, config, undefined, streamFn);
-		for await (const _ of stream) {}
+		for await (const _ of stream) {
+		}
 		const messages = await stream.result();
 
 		const assistantMessages = messages.filter((m) => m.role === "assistant") as AssistantMessage[];
@@ -555,7 +558,8 @@ describe("thinkingLevel stamping on AssistantMessage", () => {
 		};
 
 		const stream = agentLoopContinue(context, config, undefined, streamFn);
-		for await (const _ of stream) {}
+		for await (const _ of stream) {
+		}
 		const messages = await stream.result();
 
 		const assistant = messages.find((m) => m.role === "assistant") as AssistantMessage;

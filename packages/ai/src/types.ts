@@ -177,7 +177,14 @@ export interface AssistantMessage {
 	stopReason: StopReason;
 	errorMessage?: string;
 	timestamp: number; // Unix timestamp in milliseconds
-	/** The thinking level that was active when this message was generated. */
+	/**
+	 * The configured/requested thinking level when this message was generated.
+	 *
+	 * Note: This reflects the reasoning level requested in the agent configuration
+	 * at the time, and may not exactly match the provider's effective internal
+	 * reasoning level after any clamping or mapping.
+	 * If `undefined`, the thinking level is unknown or was not recorded.
+	 */
 	thinkingLevel?: ThinkingLevel | "off";
 }
 
