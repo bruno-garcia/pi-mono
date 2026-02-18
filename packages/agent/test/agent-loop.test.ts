@@ -414,6 +414,155 @@ describe("agentLoop with AgentMessage", () => {
 	});
 });
 
+describe("thinkingLevel stamping on AssistantMessage", () => {
+	it("should stamp thinkingLevel from config.reasoning on assistant messages", async () => {
+		const context: AgentContext = {
+			systemPrompt: "",
+			messages: [],
+			tools: [],
+		};
+
+		const config: AgentLoopConfig = {
+			model: createModel(),
+			reasoning: "high",
+			convertToLlm: identityConverter,
+		};
+
+		const streamFn = () => {
+			const stream = new MockAssistantStream();
+			queueMicrotask(() => {
+				const message = createAssistantMessage([{ type: "text", text: "response" }]);
+				stream.push({ type: "done", reason: "stop", message });
+			});
+			return stream;
+		};
+
+		const stream = agentLoop([createUserMessage("hello")], context, config, undefined, streamFn);
+		for await (const _ of stream) {}
+		const messages = await stream.result();
+
+		const assistant = messages.find((m) => m.role === "assistant") as AssistantMessage;
+		expect(assistant.thinkingLevel).toBe("high");
+	});
+
+	it("should stamp 'off' when config.reasoning is undefined", async () => {
+		const context: AgentContext = {
+			systemPrompt: "",
+			messages: [],
+			tools: [],
+		};
+
+		const config: AgentLoopConfig = {
+			model: createModel(),
+			// reasoning is undefined
+			convertToLlm: identityConverter,
+		};
+
+		const streamFn = () => {
+			const stream = new MockAssistantStream();
+			queueMicrotask(() => {
+				const message = createAssistantMessage([{ type: "text", text: "response" }]);
+				stream.push({ type: "done", reason: "stop", message });
+			});
+			return stream;
+		};
+
+		const stream = agentLoop([createUserMessage("hello")], context, config, undefined, streamFn);
+		for await (const _ of stream) {}
+		const messages = await stream.result();
+
+		const assistant = messages.find((m) => m.role === "assistant") as AssistantMessage;
+		expect(assistant.thinkingLevel).toBe("off");
+	});
+
+	it("should stamp thinkingLevel on all assistant messages across tool call turns", async () => {
+		const toolSchema = Type.Object({ value: Type.String() });
+		const tool: AgentTool<typeof toolSchema, { value: string }> = {
+			name: "echo",
+			label: "Echo",
+			description: "Echo tool",
+			parameters: toolSchema,
+			async execute(_toolCallId, params) {
+				return {
+					content: [{ type: "text", text: params.value }],
+					details: { value: params.value },
+				};
+			},
+		};
+
+		const context: AgentContext = {
+			systemPrompt: "",
+			messages: [],
+			tools: [tool],
+		};
+
+		const config: AgentLoopConfig = {
+			model: createModel(),
+			reasoning: "medium",
+			convertToLlm: identityConverter,
+		};
+
+		let callIndex = 0;
+		const streamFn = () => {
+			const stream = new MockAssistantStream();
+			queueMicrotask(() => {
+				if (callIndex === 0) {
+					const message = createAssistantMessage(
+						[{ type: "toolCall", id: "t1", name: "echo", arguments: { value: "hi" } }],
+						"toolUse",
+					);
+					stream.push({ type: "done", reason: "toolUse", message });
+				} else {
+					const message = createAssistantMessage([{ type: "text", text: "done" }]);
+					stream.push({ type: "done", reason: "stop", message });
+				}
+				callIndex++;
+			});
+			return stream;
+		};
+
+		const stream = agentLoop([createUserMessage("test")], context, config, undefined, streamFn);
+		for await (const _ of stream) {}
+		const messages = await stream.result();
+
+		const assistantMessages = messages.filter((m) => m.role === "assistant") as AssistantMessage[];
+		expect(assistantMessages.length).toBe(2);
+		for (const msg of assistantMessages) {
+			expect(msg.thinkingLevel).toBe("medium");
+		}
+	});
+
+	it("should stamp thinkingLevel via agentLoopContinue", async () => {
+		const context: AgentContext = {
+			systemPrompt: "",
+			messages: [createUserMessage("hello")],
+			tools: [],
+		};
+
+		const config: AgentLoopConfig = {
+			model: createModel(),
+			reasoning: "low",
+			convertToLlm: identityConverter,
+		};
+
+		const streamFn = () => {
+			const stream = new MockAssistantStream();
+			queueMicrotask(() => {
+				const message = createAssistantMessage([{ type: "text", text: "response" }]);
+				stream.push({ type: "done", reason: "stop", message });
+			});
+			return stream;
+		};
+
+		const stream = agentLoopContinue(context, config, undefined, streamFn);
+		for await (const _ of stream) {}
+		const messages = await stream.result();
+
+		const assistant = messages.find((m) => m.role === "assistant") as AssistantMessage;
+		expect(assistant.thinkingLevel).toBe("low");
+	});
+});
+
 describe("agentLoopContinue with AgentMessage", () => {
 	it("should throw when context has no messages", () => {
 		const context: AgentContext = {
